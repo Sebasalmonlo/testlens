@@ -1,4 +1,5 @@
 import { UploadForm } from '../components/UploadForm';
+import { ResultsTable } from '../components/ResultsTable';
 
 export function Home() {
   return (
@@ -14,6 +15,13 @@ export function Home() {
 
       <section className="panel" aria-label="Upload workflow recording">
         <UploadForm />
+      </section>
+
+      <section className="panel results-panel" aria-label="Generated QA repository">
+        <div className="section-heading">
+          <h2>QA repository</h2>
+        </div>
+        <ResultsTable results={[]} />
       </section>
     </main>
   );
