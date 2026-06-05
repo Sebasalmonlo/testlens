@@ -25,10 +25,26 @@ export async function extractFrames(videoPath: string): Promise<string[]> {
       .run();
   });
 
-  const files = await fs.readdir(outputDirectory);
+  let files = await fs.readdir(outputDirectory);
+
+  if (!files.some((file) => file.endsWith('.png'))) {
+    await extractFirstFrame(videoPath, path.join(outputDirectory, 'frame-0001.png'));
+    files = await fs.readdir(outputDirectory);
+  }
 
   return files
     .filter((file) => file.endsWith('.png'))
     .sort()
     .map((file) => path.join(outputDirectory, file));
+}
+
+async function extractFirstFrame(videoPath: string, outputPath: string): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    ffmpeg(videoPath)
+      .outputOptions(['-frames:v 1'])
+      .output(outputPath)
+      .on('end', () => resolve())
+      .on('error', (error) => reject(error))
+      .run();
+  });
 }
