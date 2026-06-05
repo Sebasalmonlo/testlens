@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import path from 'node:path';
+import { analyzeWorkflow } from '../services/aiAnalyzer.ts';
 import { extractFrames } from '../services/frameExtractor.ts';
 
 const uploadDirectory = path.resolve(process.cwd(), 'uploads');
@@ -36,7 +37,9 @@ analyzeRouter.post('/', upload.single('recording'), async (request, response, ne
 
   try {
     const frames = await extractFrames(request.file.path);
-    response.json({ uploaded: true, frames });
+    const results = await analyzeWorkflow(frames, request.body.description);
+
+    response.json({ uploaded: true, frames, results });
   } catch (error) {
     next(error);
   }

@@ -17,6 +17,9 @@ for (const directory of ['uploads', 'generated', 'generated/frames', 'generated/
 app.use(cors());
 app.use(express.json());
 app.use('/api/analyze', analyzeRouter);
+app.use((error: Error, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
+  response.status(500).json({ error: error.message });
+});
 
 app.listen(port, () => {
   console.log(`TestLens API running at http://localhost:${port}`);
