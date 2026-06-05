@@ -1,0 +1,23 @@
+import cors from 'cors';
+import dotenv from 'dotenv';
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { analyzeRouter } from './routes/analyze.ts';
+
+dotenv.config();
+
+const app = express();
+const port = Number(process.env.PORT ?? 3001);
+
+for (const directory of ['uploads', 'generated', 'generated/frames', 'generated/exports']) {
+  fs.mkdirSync(path.resolve(process.cwd(), directory), { recursive: true });
+}
+
+app.use(cors());
+app.use(express.json());
+app.use('/api/analyze', analyzeRouter);
+
+app.listen(port, () => {
+  console.log(`TestLens API running at http://localhost:${port}`);
+});
