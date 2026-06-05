@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import { UploadForm } from '../components/UploadForm';
 import { ResultsTable } from '../components/ResultsTable';
+import type { FeatureGroup } from '../types';
 
 export function Home() {
+  const [results, setResults] = useState<FeatureGroup[]>([]);
+
   return (
     <main className="app-shell">
       <header className="page-header">
@@ -21,7 +25,7 @@ export function Home() {
         <div className="section-heading">
           <h2>QA repository</h2>
         </div>
-        <ResultsTable results={[]} />
+        <ResultsTable results={results} onResultsChange={setResults} />
       </section>
     </main>
   );

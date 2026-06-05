@@ -11,21 +11,68 @@ import type { FeatureGroup, TestCaseRow } from '../types';
 
 interface ResultsTableProps {
   results: FeatureGroup[];
+  onResultsChange?: (results: FeatureGroup[]) => void;
 }
 
-export function ResultsTable({ results }: ResultsTableProps) {
+interface EditableTestCaseRow extends TestCaseRow {
+  featureIndex: number;
+  testCaseIndex: number;
+}
+
+export function ResultsTable({ results, onResultsChange }: ResultsTableProps) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const rows = useMemo(() => flattenFeatureGroups(results), [results]);
 
-  const columns = useMemo<ColumnDef<TestCaseRow>[]>(
+  const columns = useMemo<ColumnDef<EditableTestCaseRow>[]>(
     () => [
       { accessorKey: 'id', header: 'ID' },
       { accessorKey: 'feature', header: 'Feature' },
-      { accessorKey: 'category', header: 'Category' },
-      { accessorKey: 'title', header: 'Title' },
-      { accessorKey: 'expectedResult', header: 'Expected Result' },
+      {
+        accessorKey: 'category',
+        header: 'Category',
+        cell: ({ row }) => (
+          <input
+            className="table-input"
+            value={row.original.category}
+            onChange={(event) =>
+              updateTestCase(row.original.featureIndex, row.original.testCaseIndex, 'category', event.target.value)
+            }
+          />
+        ),
+      },
+      {
+        accessorKey: 'title',
+        header: 'Title',
+        cell: ({ row }) => (
+          <input
+            className="table-input title-input"
+            value={row.original.title}
+            onChange={(event) =>
+              updateTestCase(row.original.featureIndex, row.original.testCaseIndex, 'title', event.target.value)
+            }
+          />
+        ),
+      },
+      {
+        accessorKey: 'expectedResult',
+        header: 'Expected Result',
+        cell: ({ row }) => (
+          <textarea
+            className="table-input table-textarea"
+            value={row.original.expectedResult}
+            onChange={(event) =>
+              updateTestCase(
+                row.original.featureIndex,
+                row.original.testCaseIndex,
+                'expectedResult',
+                event.target.value,
+              )
+            }
+          />
+        ),
+      },
     ],
-    [],
+    [results, onResultsChange],
   );
 
   const table = useReactTable({
@@ -39,6 +86,32 @@ export function ResultsTable({ results }: ResultsTableProps) {
 
   if (rows.length === 0) {
     return <p className="empty-state">Generated test cases will appear here.</p>;
+  }
+
+  function updateTestCase(
+    featureIndex: number,
+    testCaseIndex: number,
+    field: 'title' | 'expectedResult' | 'category',
+    value: string,
+  ) {
+    if (!onResultsChange) {
+      return;
+    }
+
+    onResultsChange(
+      results.map((group, currentFeatureIndex) => {
+        if (currentFeatureIndex !== featureIndex) {
+          return group;
+        }
+
+        return {
+          ...group,
+          testCases: group.testCases.map((testCase, currentTestCaseIndex) =>
+            currentTestCaseIndex === testCaseIndex ? { ...testCase, [field]: value } : testCase,
+          ),
+        };
+      }),
+    );
   }
 
   return (
@@ -78,11 +151,13 @@ export function ResultsTable({ results }: ResultsTableProps) {
   );
 }
 
-function flattenFeatureGroups(results: FeatureGroup[]): TestCaseRow[] {
-  return results.flatMap((group) =>
-    group.testCases.map((testCase) => ({
+function flattenFeatureGroups(results: FeatureGroup[]): EditableTestCaseRow[] {
+  return results.flatMap((group, featureIndex) =>
+    group.testCases.map((testCase, testCaseIndex) => ({
       ...testCase,
       feature: group.feature,
+      featureIndex,
+      testCaseIndex,
     })),
   );
 }
