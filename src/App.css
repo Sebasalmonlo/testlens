@@ -31,6 +31,10 @@
 }
 
 .section-heading {
+  align-items: center;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
   margin-bottom: 16px;
 }
 
@@ -40,6 +44,25 @@
   letter-spacing: 0;
   line-height: 1.2;
   margin: 0;
+}
+
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.export-actions button {
+  background: #334155;
+}
+
+.error-message {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  color: #991b1b;
+  margin-bottom: 16px;
+  padding: 10px 12px;
 }
 
 .upload-form {

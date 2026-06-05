@@ -4,6 +4,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { analyzeRouter } from './routes/analyze.ts';
+import { exportRouter } from './routes/export.ts';
 
 dotenv.config();
 
@@ -17,6 +18,7 @@ for (const directory of ['uploads', 'generated', 'generated/frames', 'generated/
 app.use(cors());
 app.use(express.json());
 app.use('/api/analyze', analyzeRouter);
+app.use('/api/export', exportRouter);
 app.use((error: Error, _request: express.Request, response: express.Response, _next: express.NextFunction) => {
   response.status(500).json({ error: error.message });
 });
