@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import path from 'node:path';
+import { extractFrames } from '../services/frameExtractor.ts';
 
 const uploadDirectory = path.resolve(process.cwd(), 'uploads');
 
@@ -27,11 +28,16 @@ const upload = multer({
 
 export const analyzeRouter = Router();
 
-analyzeRouter.post('/', upload.single('recording'), (request, response) => {
+analyzeRouter.post('/', upload.single('recording'), async (request, response, next) => {
   if (!request.file) {
     response.status(400).json({ error: 'An MP4 recording is required.' });
     return;
   }
 
-  response.json({ uploaded: true });
+  try {
+    const frames = await extractFrames(request.file.path);
+    response.json({ uploaded: true, frames });
+  } catch (error) {
+    next(error);
+  }
 });
