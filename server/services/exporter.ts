@@ -15,15 +15,22 @@ export async function exportCsv(results: FeatureGroup[]): Promise<string> {
       { id: 'id', title: 'ID' },
       { id: 'feature', title: 'Feature' },
       { id: 'category', title: 'Category' },
+      { id: 'priority', title: 'Priority' },
       { id: 'title', title: 'Title' },
+      { id: 'preconditions', title: 'Preconditions' },
       { id: 'steps', title: 'Steps' },
       { id: 'expectedResult', title: 'Expected Result' },
+      { id: 'testData', title: 'Test Data' },
+      { id: 'userRole', title: 'User Role' },
+      { id: 'automationStatus', title: 'Automation Status' },
+      { id: 'automationNotes', title: 'Automation Notes' },
     ],
   });
 
   await csvWriter.writeRecords(
     flattenFeatureGroups(results).map((row) => ({
       ...row,
+      preconditions: row.preconditions.join('\n'),
       steps: row.steps.join('\n'),
     })),
   );
@@ -36,14 +43,18 @@ export async function exportMarkdown(results: FeatureGroup[]): Promise<string> {
   const lines = [
     '# TestLens QA Repository',
     '',
-    '| ID | Feature | Category | Title | Steps | Expected Result |',
-    '| --- | --- | --- | --- | --- | --- |',
+    '| ID | Feature | Category | Priority | Title | Preconditions | Steps | Expected Result | Test Data | User Role | Automation Status | Automation Notes |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...flattenFeatureGroups(results).map(
       (row) =>
         `| ${escapeMarkdown(row.id)} | ${escapeMarkdown(row.feature)} | ${escapeMarkdown(
           row.category,
-        )} | ${escapeMarkdown(row.title)} | ${escapeMarkdown(row.steps.join('<br>'))} | ${escapeMarkdown(
-          row.expectedResult,
+        )} | ${escapeMarkdown(row.priority)} | ${escapeMarkdown(row.title)} | ${escapeMarkdown(
+          row.preconditions.join('<br>'),
+        )} | ${escapeMarkdown(row.steps.join('<br>'))} | ${escapeMarkdown(row.expectedResult)} | ${escapeMarkdown(
+          row.testData,
+        )} | ${escapeMarkdown(row.userRole)} | ${escapeMarkdown(row.automationStatus)} | ${escapeMarkdown(
+          row.automationNotes,
         )} |`,
     ),
     '',

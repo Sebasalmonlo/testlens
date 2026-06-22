@@ -1,15 +1,62 @@
-import type { FeatureGroup } from '../types';
+import type { AnalysisRun, FeatureGroup, Project, Recording, TestCase, WorkspaceData } from '../types';
 
 interface AnalyzeResponse {
   uploaded: true;
   frames: string[];
   results: FeatureGroup[];
+  recording: Recording;
+  analysisRun: AnalysisRun;
 }
 
-export async function analyzeRecording(file: File, description: string): Promise<AnalyzeResponse> {
+export async function getWorkspace(): Promise<WorkspaceData> {
+  const response = await fetch('/api/workspace');
+
+  if (!response.ok) {
+    throw new Error(await getErrorMessage(response));
+  }
+
+  return response.json();
+}
+
+export async function createProject(name: string, description: string): Promise<Project> {
+  const response = await fetch('/api/workspace/projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, description }),
+  });
+
+  if (!response.ok) {
+    throw new Error(await getErrorMessage(response));
+  }
+
+  return response.json();
+}
+
+export async function saveAnalysisTestCases(analysisRunId: string, testCases: TestCase[]) {
+  const response = await fetch(`/api/workspace/analysis-runs/${analysisRunId}/test-cases`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ testCases }),
+  });
+
+  if (!response.ok) {
+    throw new Error(await getErrorMessage(response));
+  }
+
+  return response.json() as Promise<AnalysisRun>;
+}
+
+export async function analyzeRecording(params: {
+  file: File;
+  description: string;
+  projectId: string;
+  featureName: string;
+}): Promise<AnalyzeResponse> {
   const formData = new FormData();
-  formData.append('recording', file);
-  formData.append('description', description);
+  formData.append('recording', params.file);
+  formData.append('description', params.description);
+  formData.append('projectId', params.projectId);
+  formData.append('featureName', params.featureName);
 
   const response = await fetch('/api/analyze', {
     method: 'POST',

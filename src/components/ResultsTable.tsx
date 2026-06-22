@@ -6,12 +6,13 @@ import {
   type SortingState,
   useReactTable,
 } from '@tanstack/react-table';
-import { useMemo, useState } from 'react';
-import type { FeatureGroup, TestCaseRow } from '../types';
+import { useCallback, useMemo, useState } from 'react';
+import type { AutomationStatus, FeatureGroup, TestCasePriority, TestCaseRow } from '../types';
 
 interface ResultsTableProps {
   results: FeatureGroup[];
   onResultsChange?: (results: FeatureGroup[]) => void;
+  emptyMessage?: string;
 }
 
 interface EditableTestCaseRow extends TestCaseRow {
@@ -19,20 +20,81 @@ interface EditableTestCaseRow extends TestCaseRow {
   testCaseIndex: number;
 }
 
-export function ResultsTable({ results, onResultsChange }: ResultsTableProps) {
+const priorities: TestCasePriority[] = ['Low', 'Medium', 'High', 'Critical'];
+const automationStatuses: AutomationStatus[] = [
+  'Manual Only',
+  'Candidate',
+  'Needs Review',
+  'Ready for Automation',
+  'Automated',
+];
+
+export function ResultsTable({
+  results,
+  onResultsChange,
+  emptyMessage = 'Generated test cases will appear here.',
+}: ResultsTableProps) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const rows = useMemo(() => flattenFeatureGroups(results), [results]);
+
+  const updateTestCase = useCallback(
+    (
+      featureIndex: number,
+      testCaseIndex: number,
+      field: 'title' | 'expectedResult' | 'category' | 'priority' | 'automationStatus' | 'automationNotes',
+      value: string,
+    ) => {
+      if (!onResultsChange) {
+        return;
+      }
+
+      onResultsChange(
+        results.map((group, currentFeatureIndex) => {
+          if (currentFeatureIndex !== featureIndex) {
+            return group;
+          }
+
+          return {
+            ...group,
+            testCases: group.testCases.map((testCase, currentTestCaseIndex) =>
+              currentTestCaseIndex === testCaseIndex ? { ...testCase, [field]: value } : testCase,
+            ),
+          };
+        }),
+      );
+    },
+    [onResultsChange, results],
+  );
 
   const columns = useMemo<ColumnDef<EditableTestCaseRow>[]>(
     () => [
       { accessorKey: 'id', header: 'ID' },
       { accessorKey: 'feature', header: 'Feature' },
       {
+        accessorKey: 'priority',
+        header: 'Priority',
+        cell: ({ row }) => (
+          <select
+            className="table-input compact-input"
+            value={row.original.priority}
+            onChange={(event) =>
+              updateTestCase(row.original.featureIndex, row.original.testCaseIndex, 'priority', event.target.value)
+            }
+          >
+            {priorities.map((priority) => (
+              <option key={priority} value={priority}>
+                {priority}
+              </option>
+            ))}
+          </select>
+        ),
+      },
+      {
         accessorKey: 'category',
         header: 'Category',
         cell: ({ row }) => (
           <input
-            className="table-input"
+            className="table-input compact-input"
             value={row.original.category}
             onChange={(event) =>
               updateTestCase(row.original.featureIndex, row.original.testCaseIndex, 'category', event.target.value)
@@ -54,6 +116,11 @@ export function ResultsTable({ results, onResultsChange }: ResultsTableProps) {
         ),
       },
       {
+        accessorKey: 'steps',
+        header: 'Steps',
+        cell: ({ row }) => <span className="steps-count">{row.original.steps.length} step(s)</span>,
+      },
+      {
         accessorKey: 'expectedResult',
         header: 'Expected Result',
         cell: ({ row }) => (
@@ -71,10 +138,53 @@ export function ResultsTable({ results, onResultsChange }: ResultsTableProps) {
           />
         ),
       },
+      {
+        accessorKey: 'automationStatus',
+        header: 'Automation',
+        cell: ({ row }) => (
+          <select
+            className="table-input automation-input"
+            value={row.original.automationStatus}
+            onChange={(event) =>
+              updateTestCase(
+                row.original.featureIndex,
+                row.original.testCaseIndex,
+                'automationStatus',
+                event.target.value,
+              )
+            }
+          >
+            {automationStatuses.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
+          </select>
+        ),
+      },
+      {
+        accessorKey: 'automationNotes',
+        header: 'Automation Notes',
+        cell: ({ row }) => (
+          <textarea
+            className="table-input notes-input"
+            value={row.original.automationNotes}
+            onChange={(event) =>
+              updateTestCase(
+                row.original.featureIndex,
+                row.original.testCaseIndex,
+                'automationNotes',
+                event.target.value,
+              )
+            }
+          />
+        ),
+      },
     ],
-    [results, onResultsChange],
+    [updateTestCase],
   );
 
+  // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data: rows,
     columns,
@@ -85,33 +195,7 @@ export function ResultsTable({ results, onResultsChange }: ResultsTableProps) {
   });
 
   if (rows.length === 0) {
-    return <p className="empty-state">Generated test cases will appear here.</p>;
-  }
-
-  function updateTestCase(
-    featureIndex: number,
-    testCaseIndex: number,
-    field: 'title' | 'expectedResult' | 'category',
-    value: string,
-  ) {
-    if (!onResultsChange) {
-      return;
-    }
-
-    onResultsChange(
-      results.map((group, currentFeatureIndex) => {
-        if (currentFeatureIndex !== featureIndex) {
-          return group;
-        }
-
-        return {
-          ...group,
-          testCases: group.testCases.map((testCase, currentTestCaseIndex) =>
-            currentTestCaseIndex === testCaseIndex ? { ...testCase, [field]: value } : testCase,
-          ),
-        };
-      }),
-    );
+    return <p className="empty-state">{emptyMessage}</p>;
   }
 
   return (
@@ -155,7 +239,7 @@ function flattenFeatureGroups(results: FeatureGroup[]): EditableTestCaseRow[] {
   return results.flatMap((group, featureIndex) =>
     group.testCases.map((testCase, testCaseIndex) => ({
       ...testCase,
-      feature: group.feature,
+      feature: testCase.feature || group.feature,
       featureIndex,
       testCaseIndex,
     })),

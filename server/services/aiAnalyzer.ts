@@ -26,9 +26,16 @@ Return JSON only in this exact format:
       {
         "id": "TC001",
         "title": "Verify user can create trip",
+        "feature": "Trip Creation",
+        "category": "Functional",
+        "priority": "High",
+        "preconditions": ["User is logged in"],
         "steps": [],
         "expectedResult": "",
-        "category": "Functional"
+        "testData": "",
+        "userRole": "Authenticated user",
+        "automationStatus": "Candidate",
+        "automationNotes": "Stable UI selectors should be confirmed before automation."
       }
     ]
   }
@@ -39,6 +46,7 @@ Use English output only.`;
 export async function analyzeWorkflow(
   framePaths: string[],
   description?: string,
+  options: { sourceRecordingId?: string; fallbackFeature?: string } = {},
 ): Promise<FeatureGroup[]> {
   const baseUrl = process.env.OPENAI_BASE_URL?.replace(/\/$/, '');
   const model = process.env.OPENAI_MODEL;
@@ -86,10 +94,13 @@ export async function analyzeWorkflow(
     throw new Error('AI provider returned an empty response.');
   }
 
-  return parseAiResponse(rawContent);
+  return parseAiResponse(rawContent, options);
 }
 
-export function parseAiResponse(rawContent: string): FeatureGroup[] {
+export function parseAiResponse(
+  rawContent: string,
+  options: { sourceRecordingId?: string; fallbackFeature?: string } = {},
+): FeatureGroup[] {
   const jsonText = extractJsonArray(rawContent);
   const parsed: unknown = JSON.parse(jsonText);
 
@@ -97,7 +108,7 @@ export function parseAiResponse(rawContent: string): FeatureGroup[] {
     throw new Error('AI response must be a JSON array.');
   }
 
-  return parsed.map(validateFeatureGroup);
+  return parsed.map((featureGroup) => validateFeatureGroup(featureGroup, options));
 }
 
 async function framePathToMessageContent(framePath: string) {
@@ -130,18 +141,27 @@ function extractJsonArray(rawContent: string): string {
   return withoutFence.slice(start, end + 1);
 }
 
-function validateFeatureGroup(value: unknown): FeatureGroup {
+function validateFeatureGroup(
+  value: unknown,
+  options: { sourceRecordingId?: string; fallbackFeature?: string },
+): FeatureGroup {
   if (!isRecord(value) || typeof value.feature !== 'string' || !Array.isArray(value.testCases)) {
     throw new Error('AI response feature groups are invalid.');
   }
 
+  const feature = value.feature || options.fallbackFeature || 'Uncategorized';
+
   return {
-    feature: value.feature,
-    testCases: value.testCases.map(validateTestCase),
+    feature,
+    testCases: value.testCases.map((testCase) => validateTestCase(testCase, feature, options)),
   };
 }
 
-function validateTestCase(value: unknown): TestCase {
+function validateTestCase(
+  value: unknown,
+  feature: string,
+  options: { sourceRecordingId?: string },
+): TestCase {
   if (
     !isRecord(value) ||
     typeof value.id !== 'string' ||
@@ -156,12 +176,50 @@ function validateTestCase(value: unknown): TestCase {
   return {
     id: value.id,
     title: value.title,
+    feature: getString(value.feature, feature),
     steps: value.steps.map((step) => String(step)),
     expectedResult: value.expectedResult,
     category: value.category,
+    priority: toPriority(value.priority),
+    preconditions: toStringArray(value.preconditions),
+    testData: getString(value.testData, ''),
+    userRole: getString(value.userRole, 'User'),
+    sourceRecordingId: getString(value.sourceRecordingId, options.sourceRecordingId ?? ''),
+    automationStatus: toAutomationStatus(value.automationStatus),
+    automationNotes: getString(value.automationNotes, ''),
   };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+function getString(value: unknown, fallback: string) {
+  return typeof value === 'string' && value.trim() ? value : fallback;
+}
+
+function toStringArray(value: unknown) {
+  return Array.isArray(value) ? value.map((item) => String(item)) : [];
+}
+
+function toPriority(value: unknown): TestCase['priority'] {
+  if (value === 'Low' || value === 'Medium' || value === 'High' || value === 'Critical') {
+    return value;
+  }
+
+  return 'Medium';
+}
+
+function toAutomationStatus(value: unknown): TestCase['automationStatus'] {
+  if (
+    value === 'Manual Only' ||
+    value === 'Candidate' ||
+    value === 'Needs Review' ||
+    value === 'Ready for Automation' ||
+    value === 'Automated'
+  ) {
+    return value;
+  }
+
+  return 'Candidate';
 }
